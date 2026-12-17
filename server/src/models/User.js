@@ -1,6 +1,7 @@
 
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 
 const userSchema = new mongoose.Schema({
     username: {
@@ -21,18 +22,19 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: true,
         minlength: 6,
+        select: false, // Exclude password from query results by default
     },
     roles: {
         type: String,
         enum: ['applicant', 'officer', 'admin'],
         default: 'applicant',
     },
-});
+},{timestamps: true});
 
 // Pre-save hook to hash the password before saving
 userSchema.pre('save', async function (next) {
     if (!this.isModified('password')) {
-        return next();
+        return ;
     }  
     this.password = await bcrypt.hash(this.password, 12); // In a real application, you would hash the password here 
 });
@@ -46,8 +48,8 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 userSchema.methods.generateAccessToken = async function (userId){
     return jwt.sign({
         user_Id: this._id,
-        email:this.email,
-        username: this.username
+        username: this.username,
+        roles: this.roles
     },
     process.env.ACCESS_SECRET_TOKEN,{
     expiresIn:process.env.ACCESS_TOKEN_EXPIRY
