@@ -23,7 +23,7 @@ const userSchema = new mongoose.Schema({
         minlength: 6,
         select: false, // Exclude password from query results by default
     },
-    roles: {
+    role: {
         type: String,
         enum: ['applicant', 'officer', 'admin'],
         default: 'applicant',

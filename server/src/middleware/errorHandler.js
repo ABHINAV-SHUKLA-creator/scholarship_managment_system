@@ -1,3 +1,5 @@
+//errorHandler.js: central handler that maps ApiError, Mongoose validation and duplicate-key errors, and JWT errors to clean JSON responses. Hide stack traces in production.
+
 import { ZodError } from "zod";
 import mongoose from "mongoose";
 import ApiError from "../utils/ApiError.js";
