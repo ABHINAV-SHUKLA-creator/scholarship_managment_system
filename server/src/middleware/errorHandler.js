@@ -9,7 +9,10 @@ export function notFound(req, res, next) {
   next(new ApiError(404, `Route not found: ${req.method} ${req.originalUrl}`));
 }
 
-// Express recognises an error handler by its 4 arguments. Keep all four.
+/**
+ * Error Handler Middleware
+ * Centralized error handling for the application
+ */
 export function errorHandler(err, req, res, next) {
   let status = err.statusCode || 500;
   let message = err.message || "Internal Server Error";

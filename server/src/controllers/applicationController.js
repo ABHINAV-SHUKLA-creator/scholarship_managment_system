@@ -1,7 +1,4 @@
-/**
- * Application Controller
- * Handles all application-related operations.
- */
+import { createDraft, updateDraft, submitApplication } from '../services/applicationService.js';
 import asyncHandler from "express-async-handler";
 import Application from "../models/applicationModel.js";
 import ApiError from "../utils/ApiError.js";    

@@ -1,5 +1,3 @@
-//AuditLog: actorId, action, entity, entityId, before, after, reason, timestamp. This is append-only, so expose no update or delete
-
 import mongoose from 'mongoose';
 
 const auditLogSchema = new mongoose.Schema({

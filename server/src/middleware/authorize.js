@@ -1,4 +1,7 @@
-//authorize.js: authorize(...roles) returns a middleware that rejects any other role with 403.
+/**
+ * Authorize Middleware
+ * Checks if the user has the required role
+ */
 const authorize = (...roles) => {
     return (req, res, next) => {
         if (!roles.includes(req.user.role)) {

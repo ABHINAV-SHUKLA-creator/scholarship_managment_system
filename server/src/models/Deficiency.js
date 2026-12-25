@@ -1,5 +1,3 @@
-//Deficiency: applicationId, type, message, source (ai | officer), status (open | resolved), raisedAt, resolvedAt.
-
 import mongoose from 'mongoose';
 
 const deficiencySchema = new mongoose.Schema({

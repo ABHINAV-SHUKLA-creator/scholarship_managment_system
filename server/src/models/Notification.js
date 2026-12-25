@@ -1,4 +1,3 @@
-//Notification: userId, title, body, read, channel.
 import mongoose from 'mongoose';
 
 const notificationSchema = new mongoose.Schema({    

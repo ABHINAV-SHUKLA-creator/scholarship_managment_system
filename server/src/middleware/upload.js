@@ -1,5 +1,7 @@
-//upload.js: Multer config with a PDF/JPG/PNG whitelist, a size limit (for example 5 MB), and random filenames. Never use the original filename on disk
-
+/**
+ * Upload Middleware
+ * Configures Multer for file uploads
+ */
 import multer from 'multer';
 
 const storage = multer.diskStorage({

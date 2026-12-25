@@ -1,5 +1,3 @@
-//VerificationReport: applicationId, flags[] (code, severity, message, documentId), eligibilityResult, overallConfidence, recommendation (pass | deficiency | needs_review), generatedAt
-
 import mongoose from 'mongoose';
 
 const flagSchema = new mongoose.Schema({

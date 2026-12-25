@@ -1,5 +1,3 @@
-//auth.js: protect(req,res,next) reads the Bearer token, verifies the JWT, loads the user, and attaches req.user
-
 import jwt from 'jsonwebtoken';
 import asyncHandler from 'express-async-handler';
 import User from '../models/userModel.js';  

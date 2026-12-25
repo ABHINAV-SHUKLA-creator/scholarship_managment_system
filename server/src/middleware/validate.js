@@ -1,4 +1,8 @@
-//validate.js: validate(schema) runs a zod schema on req.body and returns 400 with details
+/**
+ * Validate Middleware
+ * Validates the request body against a Zod schema
+ */
+import { ZodError } from "zod";
 
 export function validate(schema) {
   return (req, res, next) => {
