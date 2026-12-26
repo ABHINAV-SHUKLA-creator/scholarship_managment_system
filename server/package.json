@@ -4,10 +4,9 @@
   "private": true,
   "description": "Backend server for the scholarship management system",
   "main": "src/server.js",
-  "directories": {
-    "lib": "lib"
-  },
+  
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "bcryptjs": "^3.0.3",
     "bullmq": "^6.7.15",
     "cors": "^2.8.6",
@@ -23,11 +22,11 @@
   },
   "scripts": {
     "dev": "node --watch src/server.js",
-    "test": "node --test"
+    "start": "node src/server.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "seed:users": "node seed/seedUsers.js"
   },
   "devDependencies": {
-    "jest": "^30.4.2",
-    "nodemon": "^3.1.11",
     "supertest": "^7.3.2"
   },
   "type": "module"

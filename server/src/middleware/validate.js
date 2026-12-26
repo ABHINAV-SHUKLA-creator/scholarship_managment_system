@@ -2,22 +2,15 @@
  * Validate Middleware
  * Validates the request body against a Zod schema
  */
-import { ZodError } from "zod";
 
-export function validate(schema) {
+export function validate(schema, source = "body") {
   return (req, res, next) => {
-    try {
-      schema.parse(req.body);
-      next();
-    } catch (error) {
-      if (error instanceof ZodError) {
-        return res.status(400).json({
-          success: false,
-          message: "Validation failed",
-          details: error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
-        });
-      }
-      next(error);
+    const result = schema.safeParse(req[source]);
+    if (!result.success) {
+      return next(result.error); // errorHandler already formats ZodError as a 400
     }
+    req.validated = { ...(req.validated ?? {}), [source]: result.data };
+    if (source === "body") req.body = result.data;
+    next();
   };
 }

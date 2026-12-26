@@ -12,7 +12,15 @@ const schema = z.object({
   ACCESS_TOKEN_EXPIRY: z.string().default("15m"),
   REFRESH_SECRET_TOKEN: z.string().min(16, "REFRESH_SECRET_TOKEN must be at least 16 characters"),
   REFRESH_TOKEN_EXPIRY: z.string().default("7d"),
-  CLIENT_URL: z.string().default("http://localhost:3000"),
+  
+  CLIENT_URL: z.string().default("http://localhost:5173"),
+
+  UPLOAD_DIR: z.string().default("uploads"),
+  MAX_UPLOAD_MB: z.coerce.number().default(5),
+
+  ANTHROPIC_API_KEY: z.string().optional(),
+  AI_EXTRACTION_MODEL: z.string().default("claude-sonnet-5-5"),
+  AI_MESSAGE_MODEL: z.string().default("claude-haiku-5-5"),
 });
 
 const parsed = schema.safeParse(process.env);

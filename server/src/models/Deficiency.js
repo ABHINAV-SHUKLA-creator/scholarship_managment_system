@@ -7,8 +7,12 @@ const deficiencySchema = new mongoose.Schema({
         required: true,
     },
     type: {
-        type: String,
+        type: String, 
         required: true,
+    },
+    documentType: {
+        type: String,
+        default: 'null',
     },
     message: {
         type: String,
@@ -19,10 +23,15 @@ const deficiencySchema = new mongoose.Schema({
         enum: ['ai', 'officer'],
         required: true,
     },
+    raisedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null, // null = raised by the AI
+    },
     status: {
         type: String,
         enum: ['open', 'resolved'],
-        required: true,
+        default: 'open',
     },
     raisedAt: {
         type: Date,
@@ -32,5 +41,5 @@ const deficiencySchema = new mongoose.Schema({
         type: Date,
     }
 }); 
-
+deficiencySchema.index({ applicationId: 1, status: 1 });
 export const Deficiency = mongoose.model('Deficiency', deficiencySchema);

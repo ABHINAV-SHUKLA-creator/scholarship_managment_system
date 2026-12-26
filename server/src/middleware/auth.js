@@ -1,25 +1,25 @@
 import jwt from 'jsonwebtoken';
-import asyncHandler from 'express-async-handler';
-import User from '../models/userModel.js';  
+import {asyncHandler} from "../utils/asyncHandler.js";
+import {User} from '../models/userModel.js';  
+import ApiError from '../utils/ApiError.js';
+import env from '../config/env.js';
 
 const protect = asyncHandler(async (req, res, next) => {
-    let token;
-
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-        try {
-            token = req.headers.authorization.split(' ')[1];
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
-            req.user = await User.findById(decoded.id).select('-password');
-            next();
-        } catch (error) {
-            console.error('Error verifying token:', error);
-            res.status(401).json({ message: 'Not authorized, token failed' });
-        }
+    const header = req.headers.authorization ?? '';
+    const [scheme, token] = header.split(' ');
+    if (scheme !== 'Bearer' || !token) {
+        throw new ApiError(401, 'Not authorized, no token');
+    }
+    
+    // a bad or expired token throws here; errorHandler turns it into a 401
+    const decoded = jwt.verify(token, env.ACCESS_SECRET_TOKEN);
+    const user = await User.findById(decoded.sub);
+    if (!user) {
+        throw new ApiError(401, 'User no longer exists');
     }
 
-    if (!token) {
-        res.status(401).json({ message: 'Not authorized, no token' });
-    }
+    req.user = user;
+    next();
 });
 
 export { protect };

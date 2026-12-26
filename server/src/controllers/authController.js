@@ -1,7 +1,13 @@
-import asyncHandler from "express-async-handler";
-import User from "../models/userModel.js";
+import {asyncHandler} from "../utils/asyncHandler.js";
+import {User} from "../models/userModel.js";
 import ApiError from "../utils/ApiError.js";
-import generateToken from "../utils/generateToken.js";
+
+const publicUser = (user) => ({
+    id: user._id,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+});
 
 /**
  * @desc    Register a new user
@@ -9,24 +15,24 @@ import generateToken from "../utils/generateToken.js";
  * @access  Public
  */
 const register = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body;
+  const { username, email, password } = req.body;
 
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ $or: [{ email }, { username }] });
     if (userExists) {
-        throw new ApiError(400, "User already exists");
+        throw new ApiError(409, "User already exists");
     }
 
     const user = await User.create({
-        name,
+        username,
         email,
         password,
         role: "applicant",
     });
 
-    const token = generateToken(user._id);
+    const token = user.generateAccessToken();
     res.status(201).json({
         success: true,
-        data: { id: user._id, name: user.name, email: user.email, role: user.role },
+        data: publicUser(user),
         token,
     });
 });
@@ -39,13 +45,13 @@ const register = asyncHandler(async (req, res) => {
 const login = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
     const user = await User.findOne({ email
-    });
+    }).select("+password");
 
-    if (user && (await user.matchPassword(password))) {
-        const token = generateToken(user._id);
+    if (user && (await user.comparePassword(password))) {
+        const token = user.generateAccessToken();
         res.json({
             success: true,
-            data: { id: user._id, name: user.name, email: user.email, role: user.role },
+            data: publicUser(user),
             token,
         });
     } else {
@@ -59,10 +65,10 @@ const login = asyncHandler(async (req, res) => {
  * @access  Private
  */
 const me = asyncHandler(async (req, res) => {
-    const user = await User.findById(req.user._id).select("-password"); 
+        // protect already loaded the user into req.user
     res.json({
         success: true,
-        data: { id: user._id, name: user.name, email: user.email, role: user.role },
+        data: publicUser(req.user),
     });
 });
 

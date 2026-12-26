@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import env from '../config/env.js';
+import { ROLES } from '../config/constants.js';
 
 const userSchema = new mongoose.Schema({
     username: {
@@ -20,18 +22,18 @@ const userSchema = new mongoose.Schema({
     password: {
         type: String,
         required: true,
-        minlength: 6,
+        minlength: 8,
         select: false, // Exclude password from query results by default
     },
     role: {
         type: String,
-        enum: ['applicant', 'officer', 'admin'],
-        default: 'applicant',
+        enum: Object.values(ROLE),
+        default: ROLE.APPLICANT,
     },
 },{timestamps: true});
 
 // Pre-save hook to hash the password before saving
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
     if (!this.isModified('password')) {
         return ;
     }  
@@ -44,23 +46,22 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 }
 
 // generate access token fun
-userSchema.methods.generateAccessToken = async function (userId){
+userSchema.methods.generateAccessToken = function (){
     return jwt.sign({
-        user_Id: this._id,
-        username: this.username,
-        roles: this.roles
+        sub: String(this._id),
+        role: this.role
     },
-    process.env.ACCESS_SECRET_TOKEN,{
-    expiresIn:process.env.ACCESS_TOKEN_EXPIRY
+    env.ACCESS_SECRET_TOKEN,{
+    expiresIn: env.ACCESS_TOKEN_EXPIRY
     })
 }
 
 // generate refresh token fun
-userSchema.methods.generateRefreshToken = async function(userId){
+userSchema.methods.generateRefreshToken = function(){
     return jwt.sign({
-        user_Id: this._id
-    },process.env.REFRESH_SECRET_TOKEN,{
-        expiresIn: process.env.REFRESH_TOKEN_EXPIRY
+    sub: String(this._id)
+    },env.REFRESH_SECRET_TOKEN,{
+        expiresIn: env.REFRESH_TOKEN_EXPIRY
     })
 }
 

@@ -21,7 +21,7 @@ const notificationSchema = new mongoose.Schema({
     channel: {
         type: String,
         enum: ['email', 'sms', 'in_app'],
-        required: true,
+        default: 'in_app',
     }
 }, { timestamps: true });
 

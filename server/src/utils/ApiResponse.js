@@ -5,11 +5,11 @@ class ApiResponse {
      * @param {string} message - The response message.
      * @param {any} data - The response data.
      */
-    constructor(statusCode, message='Success', data) {
+    constructor(statusCode, message='Success', data = null) {
         this.statusCode = statusCode
         this.message = message
         this.data = data
         this.success = statusCode < 400 ? true : false
     }
 }
-export {ApiResponse}
+export default ApiResponse

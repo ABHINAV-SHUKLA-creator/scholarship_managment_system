@@ -1,1 +1,16 @@
-{}
+{
+  "_note": "PLACEHOLDER VALUES. Confirm every number against the official NFST guidelines before real use.",
+  "schemeName": "National Fellowship for Scheduled Tribe Students (NFST)",
+  "cycleYear": 2026,
+  "eligibility": {
+    "allowedCategories": ["ST"],
+    "allowedProgrammes": ["MPhil", "PhD"],
+    "maxFamilyIncome": 600000,
+    "minPercentage": 55,
+    "certificateMaxAgeMonths": 12
+  },
+  "requiredDocuments": ["caste_certificate", "income_certificate", "marksheet", "admission_letter"],
+  "scoring": { "marksWeight": 1, "preferencePoints": { "female": 5, "pwd": 5, "pvtg": 5 } },
+  "seats": { "total": 750, "waitlist": 100 },
+  "thresholds": { "minConfidence": 0.7, "nameMatch": 0.85, "incomeTolerance": 0.1, "marksTolerance": 1, "outlierZ": 3 }
+}

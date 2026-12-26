@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { DOC_TYPES } from '../config/constants.js';
 
 const documentSchema = new mongoose.Schema({
     applicationId: {
@@ -8,12 +9,18 @@ const documentSchema = new mongoose.Schema({
     },
     type: {
         type: String,
-        enum: ['id', 'address', 'income', 'academic'],
+        enum: DOC_TYPES ,
         required: true,
     },
-    filePath: {
+    originalName: {
         type: String,
+    },
+    filePath: {
+        type: String, // path to the file on disk
         required: true,
+    },
+    size: {
+        type: Number,    
     },
     fileHash: {
         type: String,
@@ -27,17 +34,25 @@ const documentSchema = new mongoose.Schema({
         type: Number,
         default: 1,
     },
+    detectedType: {
+        type: String, // what the AI thinks the document really is
+    },
     extracted: {
-        type: Map,
-        of: mongoose.Schema.Types.Mixed,
+        type: mongoose.Schema.Types.Mixed,
     },
     confidence: {
-        type: Number,
-        default: 0,
+        type: mongoose.Schema.Types.Mixed,
     },
     legible: {
         type: Boolean,
+        default: null, // unknown until the AI has looked at it
+    },
+    tamperingSuspected: {
+        type: Boolean,
         default: false,
+    },
+    aiNotes: {
+        type: String,
     },
     status: {
         type: String,
@@ -46,10 +61,12 @@ const documentSchema = new mongoose.Schema({
     },
     isCurrent: {
         type: Boolean,
-        default: false,
+        default: true,
     }
 }, { timestamps: true });
 
+
+documentSchema.index({ fileHash: 1 });
 documentSchema.index({ applicationId: 1, type: 1, version: -1 });
 
 export const Document = mongoose.model('Document', documentSchema);

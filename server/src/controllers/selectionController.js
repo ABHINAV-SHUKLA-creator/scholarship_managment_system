@@ -1,83 +1,53 @@
-import asyncHandler from "express-async-handler";
-import * as rankingService from "../services/rankingService.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import {
+    runRankingService,
+    getShortlistService,
+    overrideApplicationService,
+    publishResultsService,
+} from "../services/selection/rankingService.js";
+
+// There is only ONE scheme, so there is no scholarshipId anywhere.
 
 /**
-    * @desc    List applications for a scholarship 
-    * @route   GET /api/selection/applications/:scholarshipId
+    * @desc    Score and rank all verified applications (dryRun = preview only)
+    * @route   POST /api/selection/rank
     * @access  Private (Admin)
     */
 const runRanking = asyncHandler(async (req, res) => {
-    const { userId } = req.user;
-    const { scholarshipId } = req.body;
-    const ranking = await rankingService.runRankingService(scholarshipId, userId);
-    res.status(200).json({ success: true, data: ranking });
+    const result = await runRankingService({ actor: req.user, dryRun: Boolean(req.body?.dryRun) });
+    res.status(200).json({ success: true, data: result });
 });
 
 /**
- * @desc    List applications for a scholarship
- * @route   GET /api/selection/applications/:scholarshipId
- * @access  Private (Admin)
- */
-const listApplications = asyncHandler(async (req, res) => {
-    const { scholarshipId } = req.params;
-    const applications = await rankingService.listApplicationsService(scholarshipId);
-    res.status(200).json({ success: true, data: applications });
-});
-
-/**
- * @desc    Shortlist applications for a scholarship
- * @route   POST /api/selection/applications/:scholarshipId/shortlist
- * @access  Private (Admin)
- */
-const shortlistApplications = asyncHandler(async (req, res) => {
-    const { scholarshipId } = req.params;
-    const shortlistedApplications = await rankingService.shortlistApplicationsService(scholarshipId);
-    res.status(200).json({ success: true, data: shortlistedApplications });
-});
-
-/**
- * @desc    Get the shortlist for a scholarship
- * @route   GET /api/selection/applications/:scholarshipId/shortlist
- * @access  Private (Admin)
+ * @desc    Get the shortlist / waiting list / selected list, ordered by rank
+ * @route   GET /api/selection/shortlist
+ * @access  Private (Officer, Admin)
  */
 const getShortlist = asyncHandler(async (req, res) => {
-    const { scholarshipId } = req.params;
-    const shortlist = await rankingService.getShortlistService(scholarshipId);
+    const shortlist = await getShortlistService(req.validated?.query ?? {});
     res.status(200).json({ success: true, data: shortlist });
 });
 
 /**
- * @desc    Approve applications for a scholarship
- * @route   POST /api/selection/applications/:scholarshipId/approve
- * @access  Private (Admin)
- */
-const approveApplications = asyncHandler(async (req, res) => {
-    const { applicationIds } = req.body;
-    const approvedApplications = await rankingService.approveApplicationsService(applicationIds);
-    res.status(200).json({ success: true, data: approvedApplications });
-});
-
-/**
- * @desc    Override an application's status or rank
- * @route   PATCH /api/selection/applications/:applicationId/override
+ * @desc    Override one application's status (reason is mandatory and audit-logged)
+ * @route   PATCH /api/selection/:applicationId/override
  * @access  Private (Admin)
  */
 const overrideApplication = asyncHandler(async (req, res) => {
     const { applicationId } = req.params;
-    const { newStatus, newRank, reason } = req.body;
-    const overriddenApplication = await rankingService.overrideApplicationService(applicationId, newStatus, newRank, reason);
+    const { status, reason } = req.body;
+    const overriddenApplication = await overrideApplicationService({ applicationId, status, reason, actor: req.user });
     res.status(200).json({ success: true, data: overriddenApplication });
 });
 
 /**
- * @desc    Publish results for a scholarship
- * @route   POST /api/selection/scholarships/:scholarshipId/publish
+ * @desc    Publish results: shortlisted -> selected, the rest of the verified -> rejected
+ * @route   POST /api/selection/publish
  * @access  Private (Admin)
  */
 const publishResults = asyncHandler(async (req, res) => {
-    const { scholarshipId } = req.body;
-    const publishedResults = await rankingService.publishResultsService(scholarshipId);
+    const publishedResults = await publishResultsService({ actor: req.user, force: Boolean(req.body?.force) });
     res.status(200).json({ success: true, data: publishedResults });
 });
 
-export { listApplications, shortlistApplications, approveApplications, overrideApplication, publishResults, runRanking };   
+export { runRanking, getShortlist, overrideApplication, publishResults };

@@ -1,20 +1,21 @@
 import mongoose from "mongoose"
+import { STATUS } from "../config/constants";
 
 const statusHistorySchema = new mongoose.Schema({
     from: {
         type: String,
-        enum: ['draft','submitted', 'under_review', 'shortlisted', 'approved', 'rejected'],
+        enum: Object.values(STATUS),
         required: true,
     },
     to: {
         type: String,
-        enum: ['draft','submitted', 'under_review', 'shortlisted', 'approved', 'rejected'],
+        enum: Object.values(STATUS),
         required: true,
     },
     by: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true,
+        default: null,
     },
     at: {
         type: Date,
@@ -34,29 +35,33 @@ const applicationSchema = new mongoose.Schema({
         required: true,
     },
     personalDetails: {
-        firstName: { type: String, required: true },
-        lastName: { type: String, required: true },
-        dob: { type: Date, required: true },
-        gender: { type: String, enum: ['male', 'female', 'other'], required: true },
-        phone: { type: String, required: true },
-        address: { type: String, required: true },
+        firstName: { type: String, trim: true },
+        lastName: { type: String, trim: true },
+        dob: { type: Date },
+        gender: { type: String, enum: ['male', 'female', 'other'] },
+        phone: { type: String },
+        address: { type: String },
     },
     categoryDetails: {
-        category: { type: String, enum: ['general', 'OBC', 'SC', 'ST'], required: true }
+        category: { type: String, enum: ['general', 'OBC', 'SC', 'ST'] },
+        isPWD: { type: Boolean, default: false },
+        isPVTG: { type: Boolean, default: false },
     },
     income: {
         type: Number,
         required: true,
+        min: 0,
     },
     academicDetails: {
-        marks: { type: Number, required: true },
-        university: { type: String, required: true },
-        programme: { type: String, required: true },
+        marks: { type: Number, min: 0, max: 100 }, // percentage
+        university: { type: String },
+        programme: { type: String, enum: ['MPhil', 'PhD'] },
+        institution: { type: String },
     },
     status: {
         type: String,
-        enum: ['draft','submitted', 'under_review', 'shortlisted', 'approved', 'rejected'],
-        default: 'draft',
+        enum: Object.values(STATUS),
+        default: STATUS.DRAFT,
     },
     statusHistory: [statusHistorySchema],
     score: {
@@ -64,9 +69,12 @@ const applicationSchema = new mongoose.Schema({
         default: 0,
     },
     scoreBreakdown: {
-        acedemicScore: { type: Number, default: 0 },
-        incomeScore: { type: Number, default: 0 },
-        categoryScore: { type: Number, default: 0 },
+        type: mongoose.Schema.Types.Mixed, // e.g. { marks: 70, female: 5, pwd: 0, pvtg: 0 }
+    },
+    manualOverride: {
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        reason: { type: String },
+        at: { type: Date },
     },
     rank: {
         type: Number,
@@ -82,8 +90,7 @@ const applicationSchema = new mongoose.Schema({
     }
 },{timestamps: true});
 
-applicationSchema.index({ status: 1 });
-applicationSchema.index({ applicantId: 1 });
+applicationSchema.index({ status: 1, rank: 1 });
 applicationSchema.index({ applicantId: 1, cycleYear: 1 }, { unique: true });
 
 export const Application = mongoose.model('Application', applicationSchema);

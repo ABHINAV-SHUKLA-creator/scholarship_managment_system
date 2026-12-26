@@ -1,10 +1,11 @@
 import mongoose from 'mongoose';
+import { de } from 'zod/v4/locales';
 
 const auditLogSchema = new mongoose.Schema({
     actorId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: true,
+        default: null,
     },
     action: {
         type: String,
@@ -16,7 +17,6 @@ const auditLogSchema = new mongoose.Schema({
     },
     entityId: {
         type: mongoose.Schema.Types.ObjectId,
-        required: true,
     },
     before: {
         type: mongoose.Schema.Types.Mixed,
@@ -31,5 +31,10 @@ const auditLogSchema = new mongoose.Schema({
         type: Date,
         default: Date.now,
     }
+});
+
+// An audit log must be append-only: block every kind of update or delete
+auditLogSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete'], function () {
+    throw new Error('AuditLog is append-only');
 });
 export const AuditLog = mongoose.model('AuditLog', auditLogSchema); 

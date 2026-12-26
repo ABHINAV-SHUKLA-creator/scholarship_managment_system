@@ -1,15 +1,14 @@
-import analyticsService from '../services/analyticsService.js';
+import {getSummary} from '../services/analyticsService.js';
+import {asyncHandler} from "../utils/asyncHandler.js";
 
 /**
- * @desc    Get analytics report based on query parameters
- * @route   GET /api/analytics/report
- * @access  Private
+ * @desc    Dashboard numbers: counts by status, deficiency reasons, turnaround, submissions per day
+ * @route   GET /api/analytics/summary
+ * @access  Private (Officer/Admin)
  */
-const analyticsController = {
-  getReportController: asyncHandler(async (req, res) => {
-    const report = await analyticsService.getReportService(req.query);
-    res.status(200).json(report);
-  }),
-};
+const summary = asyncHandler(async (req, res) => {
+  const data = await getSummary(req.validated?.query ?? {});
+  res.status(200).json({ success: true, data });
+});
 
-export { analyticsController };
+export { summary };

@@ -1,7 +1,15 @@
-import { createDraft, updateDraft, submitApplication } from '../services/applicationService.js';
-import asyncHandler from "express-async-handler";
-import Application from "../models/applicationModel.js";
-import ApiError from "../utils/ApiError.js";    
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { Application } from "../models/Application.js";
+import { Document } from "../models/Document.js";
+import ApiError from "../utils/ApiError.js";
+import { STATUS, EDITABLE_STATUSES } from "../config/constants.js";
+import { schemeConfig } from "../config/scheme.js";
+import { completeSchema } from "../validators/applicationValidator.js";
+import { loadApplicationForView, loadOwnedApplication } from "../services/applicationAccess.js";
+import { transition } from "../services/workflow/statusMachine.js";
+import { enqueueVerification } from "../jobs/queue.js";
+
+const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * @desc    Create a new draft application
@@ -9,10 +17,16 @@ import ApiError from "../utils/ApiError.js";
  * @access  Private (Applicant)
  */
 const createDraft = asyncHandler(async (req, res) => {
-  const { userId } = req.user;
+  const cycleYear = schemeConfig.cycleYear;
+  const existing = await Application.findOne({ applicantId: req.user._id, cycleYear });
+  if (existing) {
+    throw new ApiError(409, "You already have an application for this cycle", { applicationId: existing._id });
+  }
   const application = await Application.create({
-    user: userId,
-    status: "Draft",
+    applicantId: req.user._id,
+    cycleYear,
+    status: STATUS.DRAFT,
+    statusHistory: [{ from: null, to: STATUS.DRAFT, by: req.user._id }],
   });
   res.status(201).json({ success: true, data: application });
 });
@@ -23,22 +37,24 @@ const createDraft = asyncHandler(async (req, res) => {
  * @access  Private (Applicant)
  */
 const updateDraft = asyncHandler(async (req, res) => {
-  const { userId } = req.user;
   const { applicationId } = req.params;
-  const application = await Application.findOne({ _id: applicationId, user: userId });  
-  if (!application) {
-    throw new ApiError(404, "Application not found");
+  const application = await loadOwnedApplication(req.user, applicationId);
+  if (!EDITABLE_STATUSES.includes(application.status)) {
+    throw new ApiError(409, `Cannot update application while ${application.status}`);
   }
-  if (application.status !== "Draft" && application.status !== "DeficiencyRaised") {
-    throw new ApiError(400, "Cannot update application in current status");
+  // req.body was cleaned by validate(draftSchema): only the allowed sections are left.
+  // Merge section by section so a partial update does not wipe the other fields.
+  const current = application.toObject();
+  for (const section of ["personalDetails", "categoryDetails", "academicDetails"]) {
+    if (req.body[section]) {
+      application.set(section, { ...(current[section] ?? {}), ...req.body[section] });
+    }
   }
-  // Update the application with the new data
-  const updatedApplication = await Application.findByIdAndUpdate(
-    applicationId,
-    req.body,
-    { new: true }
-  );
-  res.status(200).json({ success: true, data: updatedApplication });
+  if (req.body.income !== undefined) {
+    application.income = req.body.income;
+  }
+  await application.save();
+  res.status(200).json({ success: true, data: application });
 });
 
 /**
@@ -47,22 +63,45 @@ const updateDraft = asyncHandler(async (req, res) => {
  * @access  Private (Applicant)
  */
 const submitApplication = asyncHandler(async (req, res) => {
-  const { userId } = req.user;
   const { applicationId } = req.params;
-  const application = await Application.findOne({ _id: applicationId, user: userId });
-    if (!application) {
-    throw new ApiError(404, "Application not found");
+  const application = await loadOwnedApplication(req.user, applicationId);
+  if (application.status !== STATUS.DRAFT) {
+    throw new ApiError(409, `Cannot submit application while ${application.status}`);
   }
-  if (application.status !== "Draft" && application.status !== "DeficiencyRaised") {
-    throw new ApiError(400, "Cannot submit application in current status");
+
+  // every field must be filled in now (drafts were allowed to be partial)
+  const complete = completeSchema.safeParse(application.toObject());
+  if (!complete.success) {
+    throw new ApiError(400, "Application is incomplete",
+      complete.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })));
   }
-  // Update the application status to Submitted
-  const updatedApplication = await Application.findByIdAndUpdate(
-    applicationId,
-    { status: "Submitted" },
-    { new: true }
-  );
-  res.status(200).json({ success: true, data: updatedApplication });
+  // every required document must be uploaded
+  const docs = await Document.find({ applicationId: application._id, isCurrent: true }).select("type");
+  const missing = schemeConfig.requiredDocuments.filter((t) => !docs.some((d) => d.type === t));
+  if (missing.length) {
+    throw new ApiError(400, "Required documents are missing", { missing });
+  }
+
+  application.submittedAt = new Date();
+  await transition(application, STATUS.SUBMITTED, req.user, "Submitted by applicant");
+  enqueueVerification(application._id); // runs in the background
+  res.status(200).json({ success: true, data: application });
+});
+
+/**
+ * @desc    Resubmit after fixing a deficiency
+ * @route   POST /api/applications/resubmit/:applicationId
+ * @access  Private (Applicant)
+ */
+const resubmitApplication = asyncHandler(async (req, res) => {
+  const { applicationId } = req.params;
+  const application = await loadOwnedApplication(req.user, applicationId);
+  if (application.status !== STATUS.DEFICIENCY_RAISED) {
+    throw new ApiError(409, "There is nothing to resubmit");
+  }
+  await transition(application, STATUS.RESUBMITTED, req.user, "Corrections submitted");
+  enqueueVerification(application._id);
+  res.status(200).json({ success: true, data: application });
 });
 
 /**
@@ -71,23 +110,18 @@ const submitApplication = asyncHandler(async (req, res) => {
  * @access  Private (Applicant)
  */
 const getMyApplications = asyncHandler(async (req, res) => {
-  const { userId } = req.user;
-  const applications = await Application.find({ user: userId });
+  const applications = await Application.find({ applicantId: req.user._id }).sort({ cycleYear: -1 });
   res.status(200).json({ success: true, data: applications });
 });
 
 /**
  * @desc    Get an application by ID
  * @route   GET /api/applications/:applicationId
- * @access  Private (Applicant)
+ * @access  Private (Applicant: own only, Officer/Admin: any)
  */
 const getApplicationById = asyncHandler(async (req, res) => {
-  const { userId } = req.user;
   const { applicationId } = req.params;
-  const application = await Application.findOne({ _id: applicationId, user: userId });
-  if (!application) {
-    throw new ApiError(404, "Application not found");
-  }
+  const application = await loadApplicationForView(req.user, applicationId);
   res.status(200).json({ success: true, data: application });
 }); 
 
@@ -97,25 +131,34 @@ const getApplicationById = asyncHandler(async (req, res) => {
  * @access  Private (Officer, Admin)
  */
 const listApplications = asyncHandler(async (req, res) => {
-  const { status, search, page = 1, limit = 10 } = req.query;
+  const { status, search, page, limit } = req.validated.query;
   const query = {};
     if (status) {
       query.status = status;
     }
     if (search) {
-      query.$text = { $search: search };
+      const rx = new RegExp(escapeRegExp(search), "i");
+      query.$or = [{ "personalDetails.firstName": rx }, { "personalDetails.lastName": rx }];
     }
-    const applications = await Application.find(query)
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .exec();
-    res.status(200).json({ success: true, data: applications });
+    const [applications, total] = await Promise.all([
+      Application.find(query)
+        .sort({ submittedAt: -1, createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Application.countDocuments(query),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: applications,
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    });
 });
 
 export {
   createDraft,
   updateDraft,
   submitApplication,
+  resubmitApplication,
   getMyApplications,
   getApplicationById,
   listApplications

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { SEVERITY } from '../config/constants.js';
 
 const flagSchema = new mongoose.Schema({
     code: {
@@ -7,17 +8,21 @@ const flagSchema = new mongoose.Schema({
     },
     severity: {
         type: String,
-        enum: ['low', 'medium', 'high'],
+        enum: Object.values(SEVERITY),
         required: true,
     },
     message: {
         type: String,
         required: true,
     },
-    documentId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Document',
-        required: true,
+    documentType: {
+        type: String,
+        default: null, // a "missing document" flag has no document
+    },
+    dismissed: {
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        reason: { type: String },
+        at: { type: Date },
     }
 }); 
 
@@ -30,11 +35,11 @@ const verificationReportSchema = new mongoose.Schema({
     flags: [flagSchema],
     eligibilityResult: {
         type: Boolean,
-        required: true,
+        unique: true,
     },
+    eligibilityChecks: [{ criterion: String, passed: Boolean, detail: String, _id: false }],
     overallConfidence: {
         type: Number,
-        required: true,
     },
     recommendation: {
         type: String,
