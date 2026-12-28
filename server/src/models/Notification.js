@@ -25,6 +25,6 @@ const notificationSchema = new mongoose.Schema({
     }
 }, { timestamps: true });
 
-notificationSchema.index({ userId: 1, read: 1 });
+notificationSchema.index({ userId: 1, read: 1, createdAt: -1 }); // Index for efficient querying of unread notifications, sorted by most recent
 
 export const Notification = mongoose.model('Notification', notificationSchema);

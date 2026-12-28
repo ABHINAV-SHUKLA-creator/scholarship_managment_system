@@ -1,95 +1,30 @@
-import mongoose from "mongoose"
-import { STATUS } from "../config/constants.js";
+import mongoose from 'mongoose';
 
-const statusHistorySchema = new mongoose.Schema({
-    from: {
-        type: String,
-        enum: Object.values(STATUS),
-        default: null,
-    },
-    to: {
-        type: String,
-        enum: Object.values(STATUS),
-        required: true,
-    },
-    by: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-        default: null,
-    },
-    at: {
-        type: Date,
-        default: Date.now,
-    },
-    reason: {
-        type: String,
-        default: '',
-        trim: true,
-    }
-},{_id:false}); 
-
-const applicationSchema = new mongoose.Schema({
-    applicantId: {
+const notificationSchema = new mongoose.Schema({    
+    userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
         required: true,
     },
-    personalDetails: {
-        firstName: { type: String, trim: true },
-        lastName: { type: String, trim: true },
-        dob: { type: Date },
-        gender: { type: String, enum: ['male', 'female', 'other'] },
-        phone: { type: String },
-        address: { type: String },
-    },
-    categoryDetails: {
-        category: { type: String, enum: ['general', 'OBC', 'SC', 'ST'] },
-        isPwD: { type: Boolean, default: false },
-        isPVTG: { type: Boolean, default: false },
-    },
-    income: {
-        type: Number,
-        min: 0,
-    },
-    academicDetails: {
-        marks: { type: Number, min: 0, max: 100 }, // percentage
-        university: { type: String },
-        programme: { type: String, enum: ['MPhil', 'PhD'] },
-        institution: { type: String },
-    },
-    status: {
+    title: {
         type: String,
-        enum: Object.values(STATUS),
-        default: STATUS.DRAFT,
-    },
-    statusHistory: [statusHistorySchema],
-    score: {
-        type: Number,   
-        default: 0,
-    },
-    scoreBreakdown: {
-        type: mongoose.Schema.Types.Mixed, // e.g. { marks: 70, female: 5, pwd: 0, pvtg: 0 }
-    },
-    manualOverride: {
-        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-        reason: { type: String },
-        at: { type: Date },
-    },
-    rank: {
-        type: Number,
-        default: null,
-    },
-    submittedAt: {
-        type: Date,
-        default: null,
-    },
-    cycleYear: {
-        type: Number,
         required: true,
+    },
+    body: {
+        type: String,
+        required: true,
+    },
+    read: {
+        type: Boolean,
+        default: false,
+    },
+    channel: {
+        type: String,
+        enum: ['email', 'sms', 'in_app'],
+        default: 'in_app',
     }
-},{timestamps: true});
+}, { timestamps: true });
 
-applicationSchema.index({ status: 1, rank: 1 });
-applicationSchema.index({ applicantId: 1, cycleYear: 1 }, { unique: true });
+notificationSchema.index({ userId: 1, read: 1 });
 
-export const Application = mongoose.model('Application', applicationSchema);
+export const Notification = mongoose.model('Notification', notificationSchema);

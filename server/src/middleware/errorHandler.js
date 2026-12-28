@@ -14,7 +14,12 @@ export function notFound(req, res, next) {
  * Centralized error handling for the application
  */
 export function errorHandler(err, req, res, next) {
-  let status = err.statusCode || 500;
+  let status = Number.isInteger(err.statusCode)
+    && err.statusCode >= 400
+    && err.statusCode <= 599
+        ? err.statusCode
+        : 500;
+        
   let message = err.message || "Internal Server Error";
   let details = err.details;
 

@@ -44,10 +44,15 @@ const rerunController = asyncHandler(async (req, res) => {
  */
 const decideController = asyncHandler(async (req, res) => {
   const application = await loadApplicationForView(req.user, req.params.applicationId);
-  const { decision, reason } = req.body; // "verify" | "reject", reason is mandatory
-  if (application.status !== STATUS.NEEDS_REVIEW) {
-    throw new ApiError(409, 'Only applications waiting for review can be decided');
-  }
+  const { decision, reason } = req.body;
+
+if (!['verify', 'reject'].includes(decision)) {
+    throw new ApiError(400, 'Invalid verification decision');
+}
+
+if (!reason || !reason.trim()) {
+    throw new ApiError(400, 'A decision reason is required');
+}
   await transition(application, decision === 'verify' ? STATUS.VERIFIED : STATUS.REJECTED, req.user, reason);
   res.status(200).json({ success: true, data: application });
 });

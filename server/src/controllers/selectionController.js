@@ -14,7 +14,12 @@ import {
     * @access  Private (Admin)
     */
 const runRanking = asyncHandler(async (req, res) => {
-    const result = await runRankingService({ actor: req.user, dryRun: Boolean(req.body?.dryRun) });
+    const { dryRun = false } = req.body ?? {};
+
+if (typeof dryRun !== 'boolean') {
+    throw new ApiError(400, 'dryRun must be a boolean');
+}
+    const result = await runRankingService({ actor: req.user, dryRun: dryRun });
     res.status(200).json({ success: true, data: result });
 });
 
@@ -46,7 +51,12 @@ const overrideApplication = asyncHandler(async (req, res) => {
  * @access  Private (Admin)
  */
 const publishResults = asyncHandler(async (req, res) => {
-    const publishedResults = await publishResultsService({ actor: req.user, force: Boolean(req.body?.force) });
+    const { force = false } = req.body ?? {};
+
+if (typeof force !== 'boolean') {
+    throw new ApiError(400, 'force must be a boolean');
+}
+    const publishedResults = await publishResultsService({ actor: req.user, force: force });
     res.status(200).json({ success: true, data: publishedResults });
 });
 

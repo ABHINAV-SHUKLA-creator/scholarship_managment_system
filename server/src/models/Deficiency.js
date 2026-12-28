@@ -12,7 +12,7 @@ const deficiencySchema = new mongoose.Schema({
     },
     documentType: {
         type: String,
-        default: 'null',
+        default: null,
     },
     message: {
         type: String,

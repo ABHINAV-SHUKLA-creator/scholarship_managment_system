@@ -1,5 +1,5 @@
 // ONE source of truth for names used by models, controllers and the status machine.
-export const ROLES = Object.freeze({ APPLICANT: "applicant", OFFICER: "officer", ADMIN: "admin" });
+export const ROLE = Object.freeze({ APPLICANT: "applicant", OFFICER: "officer", ADMIN: "admin" });
 
 export const STATUS = Object.freeze({
   DRAFT: "Draft",

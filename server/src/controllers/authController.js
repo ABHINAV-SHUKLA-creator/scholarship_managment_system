@@ -1,6 +1,7 @@
 import {asyncHandler} from "../utils/asyncHandler.js";
 import {User} from "../models/User.js";
 import ApiError from "../utils/ApiError.js";
+import { ROLE } from "../config/constants.js";
 
 const publicUser = (user) => ({
     id: user._id,
@@ -26,12 +27,13 @@ const register = asyncHandler(async (req, res) => {
         username,
         email,
         password,
-        role: "applicant",
+        role: ROLE.APPLICANT,
     });
 
     const token = user.generateAccessToken();
     res.status(201).json({
         success: true,
+        message: "User registered successfully",
         data: publicUser(user),
         token,
     });
@@ -44,13 +46,14 @@ const register = asyncHandler(async (req, res) => {
  */
 const login = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
-    const user = await User.findOne({ email
+    const user = await User.findOne({ email:email.trim().toLowerCase()
     }).select("+password");
 
     if (user && (await user.comparePassword(password))) {
         const token = user.generateAccessToken();
         res.json({
             success: true,
+            message: "User logged in successfully",
             data: publicUser(user),
             token,
         });

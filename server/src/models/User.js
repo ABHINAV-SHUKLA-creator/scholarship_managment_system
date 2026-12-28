@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import env from '../config/env.js';
-import { ROLES } from '../config/constants.js';
+import { ROLE } from '../config/constants.js';
 
 const userSchema = new mongoose.Schema({
     username: {
@@ -10,6 +10,9 @@ const userSchema = new mongoose.Schema({
         required: true, 
         unique: true,
         trim: true,
+        lowercase: true,
+        minlength: 3,
+        maxlength: 30
     },
     email: {
         type: String,
@@ -27,8 +30,8 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: Object.values(ROLES),
-        default: ROLES.APPLICANT,
+        enum: Object.values(ROLE),
+        default: ROLE.APPLICANT,
     },
 },{timestamps: true});
 
