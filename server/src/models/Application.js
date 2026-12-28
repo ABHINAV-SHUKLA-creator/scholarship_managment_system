@@ -1,11 +1,11 @@
 import mongoose from "mongoose"
-import { STATUS } from "../config/constants";
+import { STATUS } from "../config/constants.js";
 
 const statusHistorySchema = new mongoose.Schema({
     from: {
         type: String,
         enum: Object.values(STATUS),
-        required: true,
+        default: null,
     },
     to: {
         type: String,
@@ -44,12 +44,11 @@ const applicationSchema = new mongoose.Schema({
     },
     categoryDetails: {
         category: { type: String, enum: ['general', 'OBC', 'SC', 'ST'] },
-        isPWD: { type: Boolean, default: false },
+        isPwD: { type: Boolean, default: false },
         isPVTG: { type: Boolean, default: false },
     },
     income: {
         type: Number,
-        required: true,
         min: 0,
     },
     academicDetails: {

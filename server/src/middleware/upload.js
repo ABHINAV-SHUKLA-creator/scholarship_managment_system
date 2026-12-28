@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
-import ApiError from '../utils/ApiError';
+import ApiError from '../utils/ApiError.js';
 import env from '../config/env.js';
 
 export const UPLOAD_ROOT = path.resolve(process.cwd(), env.UPLOAD_DIR);

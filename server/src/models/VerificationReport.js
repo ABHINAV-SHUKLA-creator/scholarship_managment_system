@@ -31,11 +31,11 @@ const verificationReportSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Application',
         required: true,
+        unique: true, // one report per application
     },
     flags: [flagSchema],
     eligibilityResult: {
         type: Boolean,
-        unique: true,
     },
     eligibilityChecks: [{ criterion: String, passed: Boolean, detail: String, _id: false }],
     overallConfidence: {

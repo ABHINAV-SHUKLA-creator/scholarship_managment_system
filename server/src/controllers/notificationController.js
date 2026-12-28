@@ -1,5 +1,5 @@
 import {asyncHandler} from "../utils/asyncHandler.js";
-import {Notification} from "../models/notificationModel.js";
+import {Notification} from "../models/Notification.js";
 import ApiError from "../utils/ApiError.js";
 
 /**
@@ -26,7 +26,7 @@ const markRead = asyncHandler(async (req, res) => {
     if (!notification) {
         throw new ApiError(404, "Notification not found");
     }
-    notification.Read = true;
+    notification.read = true;
     await notification.save();
 
     res.status(200).json({ success: true, message: "Notification marked as read" });
