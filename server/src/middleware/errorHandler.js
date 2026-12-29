@@ -37,7 +37,9 @@ export function errorHandler(err, req, res, next) {
   } else if (err.code === 11000) {
     status = 409;
     message = "Duplicate value";
-    details = err.keyValue;
+    details = {
+      fields: Object.keys(err.keyValue ?? {}),
+    };
   } else if (err.name === "JsonWebTokenError" || err.name === "TokenExpiredError") {
     status = 401;
     message = "Invalid or expired token";

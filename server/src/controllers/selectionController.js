@@ -5,6 +5,7 @@ import {
     overrideApplicationService,
     publishResultsService,
 } from "../services/selection/rankingService.js";
+import ApiError from "../utils/ApiError.js";
 
 // There is only ONE scheme, so there is no scholarshipId anywhere.
 

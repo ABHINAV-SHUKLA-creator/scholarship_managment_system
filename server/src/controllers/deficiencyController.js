@@ -44,7 +44,7 @@ const raiseDeficiency = asyncHandler(async (req, res) => {
  */
 const listDeficienciesForApplication = asyncHandler(async (req, res) => {
     const application = await loadApplicationForView(req.user, req.params.applicationId);
-    const deficiencies = await Deficiency.find({ applicationId: application._id }).sort({ createdAt: -1}).populate('raisedBy', 'username email');
+    const deficiencies = await Deficiency.find({ applicationId: application._id }).sort({ raisedAt: -1}).populate('raisedBy', 'username email');
 
     res.status(200).json({ success: true, data: deficiencies });
 });

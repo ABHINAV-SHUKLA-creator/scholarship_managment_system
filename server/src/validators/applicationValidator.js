@@ -17,14 +17,16 @@ const categoryDetails = z.object({
   isPVTG: z.boolean(),
 });
 
+const income = z.coerce.number()
+  .min(0)
+  .max(100000000);
+
 const academicDetails = z.object({
   marks: z.coerce.number().min(0).max(100),
-  university: z.string().trim().min(2),
+  university: z.string().trim().min(2).max(150),
   programme: z.enum(["MPhil", "PhD"]),
-  institution: z.string().trim().min(2),
+  institution: z.string().trim().min(2).max(150),
 });
-
-const income = z.coerce.number().min(0);
 
 // A draft may be partial. Unknown keys (status, score, rank, applicantId...) are stripped,
 // which is what stops an applicant from writing them.
@@ -33,7 +35,10 @@ export const draftSchema = z.object({
   categoryDetails: categoryDetails.partial().optional(),
   income: income.optional(),
   academicDetails: academicDetails.partial().optional(),
-});
+}).refine(
+  (data) => Object.keys(data).length > 0,
+  { message: "At least one field must be provided" }
+);
 
 // Everything must be present to submit
 export const completeSchema = z.object({ personalDetails, categoryDetails, income, academicDetails });

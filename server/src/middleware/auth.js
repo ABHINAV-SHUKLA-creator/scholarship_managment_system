@@ -15,6 +15,9 @@ const protect = asyncHandler(async (req, res, next) => {
     
     // a bad or expired token throws here; errorHandler turns it into a 401
     const decoded = jwt.verify(token, env.ACCESS_SECRET_TOKEN);
+    if (!decoded.sub || typeof decoded.sub !== "string") {
+       throw new ApiError(401, "Invalid token");
+    }
     const user = await User.findById(decoded.sub);
     if (!user) {
         throw new ApiError(401, 'User no longer exists');

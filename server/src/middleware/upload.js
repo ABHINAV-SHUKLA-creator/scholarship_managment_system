@@ -34,7 +34,13 @@ const upload = multer({
   storage: storage,
   limits: {
     fileSize: env.MAX_UPLOAD_MB * 1024 * 1024,
-    files: 1
+    files: 1,
+
+    // Multipart form limits
+    fields: 5,
+    fieldSize: 16 * 1024,
+    fieldNameSize: 100,
+    parts: 6,
   },
   fileFilter: fileFilter
 });

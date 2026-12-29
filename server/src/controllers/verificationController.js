@@ -33,7 +33,7 @@ const rerunController = asyncHandler(async (req, res) => {
     throw new ApiError(409, 'Only applications waiting for review can be re-run');
   }
   await transition(application, STATUS.UNDER_VERIFICATION, req.user, 'Re-run requested by officer');
-  enqueueVerification(application._id);
+  await enqueueVerification(application._id);
   res.status(200).json({ success: true, message: 'Verification job enqueued' });
 });
 
@@ -52,6 +52,13 @@ if (!['verify', 'reject'].includes(decision)) {
 
 if (!reason || !reason.trim()) {
     throw new ApiError(400, 'A decision reason is required');
+}
+
+if (application.status !== STATUS.NEEDS_REVIEW) {
+  throw new ApiError(
+    409,
+    "Officer decisions are only allowed for applications awaiting review"
+  );
 }
   await transition(application, decision === 'verify' ? STATUS.VERIFIED : STATUS.REJECTED, req.user, reason);
   res.status(200).json({ success: true, data: application });

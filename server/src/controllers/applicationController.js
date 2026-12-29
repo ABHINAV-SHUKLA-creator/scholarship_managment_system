@@ -1,13 +1,16 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { Application } from "../models/Application.js";
-import { Document } from "../models/Document.js";
+//import { Document } from "../models/Document.js";
 import ApiError from "../utils/ApiError.js";
 import { STATUS, EDITABLE_STATUSES } from "../config/constants.js";
 import { schemeConfig } from "../config/scheme.js";
-import { completeSchema } from "../validators/applicationValidator.js";
+//import { completeSchema } from "../validators/applicationValidator.js";
 import { loadApplicationForView, loadOwnedApplication } from "../services/applicationAccess.js";
 import { transition } from "../services/workflow/statusMachine.js";
 import { enqueueVerification } from "../jobs/queue.js";
+import {
+  validateApplicationForSubmission
+} from "../services/applicationSubmissionService.js";
 
 const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -18,17 +21,59 @@ const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 const createDraft = asyncHandler(async (req, res) => {
   const cycleYear = schemeConfig.cycleYear;
-  const existing = await Application.findOne({ applicantId: req.user._id, cycleYear });
-  if (existing) {
-    throw new ApiError(409, "You already have an application for this cycle", { applicationId: existing._id });
-  }
-  const application = await Application.create({
+
+  const existing = await Application.findOne({
     applicantId: req.user._id,
     cycleYear,
-    status: STATUS.DRAFT,
-    statusHistory: [{ from: null, to: STATUS.DRAFT, by: req.user._id }],
   });
-  res.status(201).json({ success: true, data: application });
+
+  if (existing) {
+    throw new ApiError(
+      409,
+      "You already have an application for this cycle",
+      { applicationId: existing._id }
+    );
+  }
+
+  let application;
+
+  try {
+    application = await Application.create({
+      applicantId: req.user._id,
+      cycleYear,
+      status: STATUS.DRAFT,
+      statusHistory: [
+        {
+          from: null,
+          to: STATUS.DRAFT,
+          by: req.user._id,
+        },
+      ],
+    });
+  } catch (error) {
+    // Handle simultaneous duplicate requests
+    if (error.code === 11000) {
+      const duplicate = await Application.findOne({
+        applicantId: req.user._id,
+        cycleYear,
+      }).select("_id");
+
+      if (duplicate) {
+        throw new ApiError(
+          409,
+          "You already have an application for this cycle",
+          { applicationId: duplicate._id }
+        );
+      }
+    }
+
+    throw error;
+  }
+
+  res.status(201).json({
+    success: true,
+    data: application,
+  });
 });
 
 /**
@@ -64,28 +109,37 @@ const updateDraft = asyncHandler(async (req, res) => {
  */
 const submitApplication = asyncHandler(async (req, res) => {
   const { applicationId } = req.params;
-  const application = await loadOwnedApplication(req.user, applicationId);
+
+  const application = await loadOwnedApplication(
+    req.user,
+    applicationId
+  );
+
   if (application.status !== STATUS.DRAFT) {
-    throw new ApiError(409, `Cannot submit application while ${application.status}`);
+    throw new ApiError(
+      409,
+      `Cannot submit application while ${application.status}`
+    );
   }
 
-  // every field must be filled in now (drafts were allowed to be partial)
-  const complete = completeSchema.safeParse(application.toObject());
-  if (!complete.success) {
-    throw new ApiError(400, "Application is incomplete",
-      complete.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })));
-  }
-  // every required document must be uploaded
-  const docs = await Document.find({ applicationId: application._id, isCurrent: true }).select("type");
-  const missing = schemeConfig.requiredDocuments.filter((t) => !docs.some((d) => d.type === t));
-  if (missing.length) {
-    throw new ApiError(400, "Required documents are missing", { missing });
-  }
+  // Validate fields and required documents
+  await validateApplicationForSubmission(application);
 
   application.submittedAt = new Date();
-  await transition(application, STATUS.SUBMITTED, req.user, "Submitted by applicant");
-  enqueueVerification(application._id); // runs in the background
-  res.status(200).json({ success: true, data: application });
+
+  await transition(
+    application,
+    STATUS.SUBMITTED,
+    req.user,
+    "Submitted by applicant"
+  );
+
+  await enqueueVerification(application._id);
+
+  res.status(200).json({
+    success: true,
+    data: application,
+  });
 });
 
 /**
@@ -95,13 +149,35 @@ const submitApplication = asyncHandler(async (req, res) => {
  */
 const resubmitApplication = asyncHandler(async (req, res) => {
   const { applicationId } = req.params;
-  const application = await loadOwnedApplication(req.user, applicationId);
+
+  const application = await loadOwnedApplication(
+    req.user,
+    applicationId
+  );
+
   if (application.status !== STATUS.DEFICIENCY_RAISED) {
-    throw new ApiError(409, "There is nothing to resubmit");
+    throw new ApiError(
+      409,
+      "There is nothing to resubmit"
+    );
   }
-  await transition(application, STATUS.RESUBMITTED, req.user, "Corrections submitted");
-  enqueueVerification(application._id);
-  res.status(200).json({ success: true, data: application });
+
+  // Revalidate corrected information and required documents
+  await validateApplicationForSubmission(application);
+
+  await transition(
+    application,
+    STATUS.RESUBMITTED,
+    req.user,
+    "Corrections submitted"
+  );
+
+  await enqueueVerification(application._id);
+
+  res.status(200).json({
+    success: true,
+    data: application,
+  });
 });
 
 /**

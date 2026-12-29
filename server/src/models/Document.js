@@ -67,6 +67,13 @@ const documentSchema = new mongoose.Schema({
 
 
 documentSchema.index({ fileHash: 1 });
-documentSchema.index({ applicationId: 1, type: 1, version: -1 });
+documentSchema.index(
+    { applicationId: 1, type: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { isCurrent: true }
+    }
+);
+documentSchema.index({ applicationId: 1, type: 1, version: -1 }); // For retrieving the latest version of a document
 
 export const Document = mongoose.model('Document', documentSchema);
