@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 import env from "./config/env.js";
 import { connect } from "./config/db.js";
 import app from "./app.js";
-
+import { verificationWorker } from "./jobs/verificationWorker.js";
+import "./jobs/documentExtractionWorker.js";
 await connect();
 
 const server = app.listen(env.PORT, () => {
@@ -13,8 +14,14 @@ const server = app.listen(env.PORT, () => {
 const shutdown = (signal) => {
   console.log(`${signal} received, shutting down...`);
   server.close(async () => {
-    await mongoose.connection.close();
-    process.exit(0);
+    try {
+      await verificationWorker.close();
+      await mongoose.connection.close();
+      process.exit(0);
+    } catch (error) {
+      console.error("Shutdown error:", error);
+      process.exit(1);
+    }
   });
 };
 process.on("SIGINT", () => shutdown("SIGINT"));

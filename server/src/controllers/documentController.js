@@ -8,6 +8,7 @@ import { sniffMime } from "../utils/fileType.js";
 import { uploadedFilePath } from "../middleware/upload.js";
 import { loadApplicationForView, loadOwnedApplication } from "../services/applicationAccess.js";
 import { auditLog } from "../services/auditService.js";
+import { enqueueDocumentExtraction } from "../jobs/documentExtractionQueue.js";
 
 /**
  * @desc    Upload a document
@@ -22,30 +23,58 @@ const uploadDocument = asyncHandler(async (req, res) => {
     throw new ApiError(400, "No file uploaded");
   }
 
+  let documentCreated = false;
+
   try {
-    // the application must exist, belong to this applicant and still be editable
-    const application = await loadOwnedApplication(req.user, applicationId);
+    // 1. Verify application ownership and editability
+    const application = await loadOwnedApplication(
+      req.user,
+      applicationId
+    );
+
     if (!EDITABLE_STATUSES.includes(application.status)) {
-      throw new ApiError(409, `Documents cannot be changed while ${application.status}`);
+      throw new ApiError(
+        409,
+        `Documents cannot be changed while ${application.status}`
+      );
     }
 
-    // the browser-supplied mimetype can be faked: check the real file content
+    // 2. Verify actual file MIME type
     const realMime = await sniffMime(file.path);
+
     if (!realMime || realMime !== file.mimetype) {
       throw new ApiError(400, "File content does not match its type");
     }
 
-    // Compute the hash of the file (streamed, does not block the server)
+    // 3. Generate file hash
     const hash = await sha256File(file.path);
-    if (await Document.exists({ applicationId, type, fileHash: hash })) {
-      throw new ApiError(409, "This exact file was already uploaded for this document type");
+
+    const duplicate = await Document.exists({
+      applicationId,
+      type,
+      fileHash: hash,
+    });
+
+    if (duplicate) {
+      throw new ApiError(
+        409,
+        "This exact file was already uploaded for this document type"
+      );
     }
 
-    // new version: older versions are kept but no longer "current"
-    const latest = await Document.findOne({ applicationId, type }).sort({ version: -1 });
-    await Document.updateMany({ applicationId, type, isCurrent: true }, { isCurrent: false });
+    // 4. Calculate document version
+    const latest = await Document.findOne({
+      applicationId,
+      type,
+    }).sort({ version: -1 });
 
-    // Save the document record
+    // 5. Mark previous version as non-current
+    await Document.updateMany(
+      { applicationId, type, isCurrent: true },
+      { $set: { isCurrent: false } }
+    );
+
+    // 6. Save new document
     const document = await Document.create({
       applicationId,
       type,
@@ -55,11 +84,48 @@ const uploadDocument = asyncHandler(async (req, res) => {
       size: file.size,
       fileHash: hash,
       version: (latest?.version ?? 0) + 1,
+      status: "processing",
     });
 
-    res.status(201).json({ success: true, data: document });
+    documentCreated = true;
+
+    // 7. Enqueue extraction job
+    let extractionQueued = true;
+
+    try {
+      await enqueueDocumentExtraction(document._id);
+    } catch (queueError) {
+      extractionQueued = false;
+
+      await Document.updateOne(
+        { _id: document._id },
+        { $set: { status: "failed" } }
+      );
+
+      document.status = "failed";
+
+      console.error(
+        "Document extraction enqueue failed:",
+        queueError
+      );
+    }
+
+    // 8. Send response
+    return res.status(201).json({
+      success: true,
+      message: extractionQueued
+        ? "Document uploaded. Extraction queued."
+        : "Document uploaded, but extraction could not be queued.",
+      data: document,
+      extractionQueued,
+    });
+
   } catch (err) {
-    await fs.rm(file.path, { force: true }); // do not leave orphan files behind
+    // Delete file only if its database record was never created
+    if (!documentCreated) {
+      await fs.rm(file.path, { force: true });
+    }
+
     throw err;
   }
 });

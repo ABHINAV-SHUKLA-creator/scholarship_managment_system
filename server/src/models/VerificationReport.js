@@ -41,6 +41,11 @@ const verificationReportSchema = new mongoose.Schema({
     overallConfidence: {
         type: Number,
     },
+    submissionVersion: {
+        type: Number,
+        required: true,
+        min: 1,
+    },
     recommendation: {
         type: String,
         enum: ['pass', 'deficiency', 'needs_review'],
@@ -51,5 +56,10 @@ const verificationReportSchema = new mongoose.Schema({
         default: Date.now,
     }
 }); 
+
+verificationReportSchema.index(
+  { applicationId: 1, submissionVersion: 1 },
+  { unique: true }
+);
 
 export const VerificationReport = mongoose.model('VerificationReport', verificationReportSchema);

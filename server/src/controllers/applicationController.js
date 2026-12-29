@@ -126,6 +126,7 @@ const submitApplication = asyncHandler(async (req, res) => {
   await validateApplicationForSubmission(application);
 
   application.submittedAt = new Date();
+  application.submissionVersion += 1;
 
   await transition(
     application,
@@ -134,7 +135,7 @@ const submitApplication = asyncHandler(async (req, res) => {
     "Submitted by applicant"
   );
 
-  await enqueueVerification(application._id);
+  await enqueueVerification(application._id, application.submissionVersion);
 
   res.status(200).json({
     success: true,
@@ -164,6 +165,7 @@ const resubmitApplication = asyncHandler(async (req, res) => {
 
   // Revalidate corrected information and required documents
   await validateApplicationForSubmission(application);
+  application.submissionVersion += 1;
 
   await transition(
     application,
@@ -172,7 +174,7 @@ const resubmitApplication = asyncHandler(async (req, res) => {
     "Corrections submitted"
   );
 
-  await enqueueVerification(application._id);
+  await enqueueVerification(application._id, application.submissionVersion);
 
   res.status(200).json({
     success: true,

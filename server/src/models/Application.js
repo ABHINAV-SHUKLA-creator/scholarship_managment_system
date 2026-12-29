@@ -75,6 +75,16 @@ const applicationSchema = new mongoose.Schema({
         reason: { type: String },
         at: { type: Date },
     },
+    submissionVersion: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
+    verificationQueuedVersion: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
     rank: {
         type: Number,
         default: null,

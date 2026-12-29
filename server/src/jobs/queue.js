@@ -1,6 +1,7 @@
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import env from "../config/env.js";
+import { Application } from "../models/Application.js";
 
 const connection = new IORedis(env.REDIS_URL, {
   maxRetriesPerRequest: null,
@@ -28,24 +29,70 @@ const verificationQueue = new Queue("application-verification", {
   },
 });
 
-const enqueueVerification = async (applicationId) => {
+const enqueueVerification = async (
+  applicationId,
+  submissionVersion
+) => {
   if (!applicationId) {
-    throw new Error("Application ID is required for verification");
+    throw new Error("Application ID is required");
   }
 
-  const job = await verificationQueue.add(
-    "verify-application",
+  if (!Number.isInteger(submissionVersion) || submissionVersion < 1) {
+    throw new Error("Valid submission version is required");
+  }
+
+  // Atomically claim this submission version.
+  const claimed = await Application.findOneAndUpdate(
     {
-      applicationId: applicationId.toString(),
+      _id: applicationId,
+      submissionVersion,
+      verificationQueuedVersion: { $lt: submissionVersion },
     },
     {
-      jobId: `verification-${applicationId}-${Date.now()}`,
-    }
+      $set: {
+        verificationQueuedVersion: submissionVersion,
+      },
+    },
+    { new: true }
   );
 
-  console.log(`[queue] Verification job added: ${job.id}`);
+  if (!claimed) {
+    console.log(
+      `[queue] Verification already claimed for ${applicationId}, version ${submissionVersion}`
+    );
 
-  return job;
+    return null;
+  }
+
+  try {
+    const job = await verificationQueue.add(
+      "verify-application",
+      {
+        applicationId: applicationId.toString(),
+        submissionVersion,
+      },
+      {
+        jobId: `verification-${applicationId}-${submissionVersion}`,
+      }
+    );
+
+    console.log(`[queue] Verification job added: ${job.id}`);
+
+    return job;
+  } catch (error) {
+    // Release the claim if Redis enqueueing fails.
+    await Application.updateOne(
+      {
+        _id: applicationId,
+        verificationQueuedVersion: submissionVersion,
+      },
+      {
+        $set: { verificationQueuedVersion: submissionVersion - 1 },
+      }
+    );
+
+    throw error;
+  }
 };
 
 const closeQueue = async () => {
