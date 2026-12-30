@@ -89,8 +89,16 @@ const validateCrossDocuments = (application, documents = []) => {
   const findDocument = (type) =>
     currentDocuments.find((document) => document.type === type);
 
-  const checkConfidence = (document, field) => {
+    const checkConfidence = (document, field) => {
     const confidence = getConfidence(document, field);
+
+    // Native PDF text extraction does not produce OCR confidence.
+    if (
+      document.mimeType === "application/pdf" &&
+      confidence === null
+    ) {
+      return true;
+    }
 
     if (
       typeof confidence !== "number" ||
@@ -109,6 +117,7 @@ const validateCrossDocuments = (application, documents = []) => {
 
     return true;
   };
+
 
   // 1. Applicant name: compare application with marksheet.
   const marksheet = findDocument("marksheet");

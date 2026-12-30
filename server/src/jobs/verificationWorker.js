@@ -28,35 +28,45 @@ if (!Number.isInteger(submissionVersion) || submissionVersion < 1) {
 }
   console.log(`[worker] Processing application: ${applicationId}`);
 
-  const application = await Application.findById(applicationId);
+  const application = await Application.findOneAndUpdate(
+  {
+    _id: applicationId,
+    submissionVersion,
+    status: STATUS.UNDER_VERIFICATION,
 
-  
-  if (!application) {
-    throw new Error(`Application ${applicationId} not found`);
+    $or: [
+      { verificationClaimedVersion: { $ne: submissionVersion } },
+      {
+        verificationClaimedAt: {
+          $lt: new Date(Date.now() - 15 * 60 * 1000),
+        },
+      },
+      { verificationClaimedAt: null },
+    ],
+  },
+  {
+    $set: {
+      verificationClaimedVersion: submissionVersion,
+      verificationClaimedAt: new Date(),
+    },
+  },
+  {
+    new: true,
   }
+);
 
-  if (application.submissionVersion !== submissionVersion) {
+if (!application) {
   console.log(
-    `[worker] Skipping stale job for ${applicationId}. ` +
-    `Job version: ${submissionVersion}, Current version: ${application.submissionVersion}`
+    `[worker] Job skipped: ${applicationId}, version ${submissionVersion}. ` +
+    "Already claimed, stale, or not under verification."
   );
 
   return {
     skipped: true,
-    reason: "Stale submission version",
-  };
-  }
-
-  if (application.status !== STATUS.UNDER_VERIFICATION) {
-  console.log(
-    `[worker] Skipping application in status: ${application.status}`
-  );
-
-  return {
-    skipped: true,
-    reason: "Application is not under verification",
+    reason: "Already claimed, stale, or invalid application state",
   };
 }
+try {
   const documents = await Document.find({
     applicationId,
     isCurrent: true,
@@ -146,6 +156,7 @@ if (!Number.isInteger(submissionVersion) || submissionVersion < 1) {
   // Replace previous unresolved AI deficiencies.
   await Deficiency.deleteMany({
     applicationId,
+    submissionVersion,
     source: "ai",
     status: "open",
   });
@@ -154,6 +165,7 @@ if (!Number.isInteger(submissionVersion) || submissionVersion < 1) {
     await Deficiency.insertMany(
       blockingFlags.map((flag) => ({
         applicationId,
+        submissionVersion,
         type: flag.code,
         documentType: flag.documentType ?? null,
         message: flag.message,
@@ -184,6 +196,20 @@ if (!Number.isInteger(submissionVersion) || submissionVersion < 1) {
     );
   }
 
+  await Application.updateOne(
+  {
+    _id: applicationId,
+    submissionVersion,
+    verificationClaimedVersion: submissionVersion,
+  },
+  {
+    $set: {
+      verificationClaimedVersion: 0,
+      verificationClaimedAt: null,
+    },
+  }
+  );
+
   console.log(
     `[worker] Completed ${applicationId}: ${recommendation}`
   );
@@ -193,6 +219,28 @@ if (!Number.isInteger(submissionVersion) || submissionVersion < 1) {
     recommendation,
     flagCount: allFlags.length,
   };
+} catch (error) {
+  await Application.updateOne(
+    {
+      _id: applicationId,
+      submissionVersion,
+      verificationClaimedVersion: submissionVersion,
+    },
+    {
+      $set: {
+        verificationClaimedVersion: 0,
+        verificationClaimedAt: null,
+      },
+    }
+  );
+
+  console.error(
+    `[worker] Verification failed for ${applicationId}:`,
+    error
+  );
+
+  throw error;
+}
 };
 
 const verificationWorker = new Worker(

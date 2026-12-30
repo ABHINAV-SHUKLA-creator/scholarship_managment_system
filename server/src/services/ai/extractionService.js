@@ -3,10 +3,7 @@ import path from "node:path";
 import { createWorker } from "tesseract.js";
 
 import { UPLOAD_ROOT } from "../../middleware/upload.js";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-const pdfParse = require("pdf-parse");
+import { PDFParse } from "pdf-parse";
 
 const normalizeText = (text) =>
   text
@@ -68,18 +65,25 @@ const extractDocumentData = async (document) => {
   let ocrConfidence = null;
   const warnings = [];
 
-  if (document.mimeType === "application/pdf") {
-    const buffer = await fs.readFile(filePath);
-    const result = await pdfParse(buffer);
+if (document.mimeType === "application/pdf") {
+  const buffer = await fs.readFile(filePath);
+
+  const parser = new PDFParse({ data: buffer });
+
+  try {
+    const result = await parser.getText();
 
     text = normalizeText(result.text);
+  } finally {
+    await parser.destroy();
+  }
 
-    if (!text) {
-      warnings.push(
-        "PDF contains no extractable text. Scanned PDF OCR is not implemented yet."
-      );
-    }
-  } else if (
+  if (!text) {
+    warnings.push(
+      "PDF contains no extractable text. Scanned PDF OCR is not implemented yet."
+    );
+  }
+} else if (
     document.mimeType === "image/jpeg" ||
     document.mimeType === "image/png"
   ) {

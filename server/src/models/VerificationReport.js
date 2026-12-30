@@ -31,7 +31,6 @@ const verificationReportSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Application',
         required: true,
-        unique: true, // one report per application
     },
     flags: [flagSchema],
     eligibilityResult: {

@@ -84,7 +84,7 @@ const uploadDocument = asyncHandler(async (req, res) => {
       size: file.size,
       fileHash: hash,
       version: (latest?.version ?? 0) + 1,
-      status: "processing",
+      status: "pending",
     });
 
     documentCreated = true;

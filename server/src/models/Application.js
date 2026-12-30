@@ -85,6 +85,10 @@ const applicationSchema = new mongoose.Schema({
         default: 0,
         min: 0,
     },
+    verificationClaimedAt: {
+        type: Date,
+        default: null,
+    },
     rank: {
         type: Number,
         default: null,

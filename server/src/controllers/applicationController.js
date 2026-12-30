@@ -7,10 +7,14 @@ import { schemeConfig } from "../config/scheme.js";
 //import { completeSchema } from "../validators/applicationValidator.js";
 import { loadApplicationForView, loadOwnedApplication } from "../services/applicationAccess.js";
 import { transition } from "../services/workflow/statusMachine.js";
-import { enqueueVerification } from "../jobs/queue.js";
+//import { enqueueVerification } from "../jobs/queue.js";
 import {
   validateApplicationForSubmission
 } from "../services/applicationSubmissionService.js";
+import {
+  triggerVerificationIfReady,
+} from "../jobs/documentExtractionWorker.js";
+
 
 const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -134,8 +138,9 @@ const submitApplication = asyncHandler(async (req, res) => {
     req.user,
     "Submitted by applicant"
   );
-
-  await enqueueVerification(application._id, application.submissionVersion);
+  
+  await triggerVerificationIfReady(application._id);
+  //await enqueueVerification(application._id, application.submissionVersion);
 
   res.status(200).json({
     success: true,
@@ -174,7 +179,9 @@ const resubmitApplication = asyncHandler(async (req, res) => {
     "Corrections submitted"
   );
 
-  await enqueueVerification(application._id, application.submissionVersion);
+  await triggerVerificationIfReady(application._id);
+
+  //await enqueueVerification(application._id, application.submissionVersion);
 
   res.status(200).json({
     success: true,

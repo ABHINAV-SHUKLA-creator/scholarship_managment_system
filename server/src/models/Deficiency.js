@@ -6,6 +6,17 @@ const deficiencySchema = new mongoose.Schema({
         ref: 'Application',
         required: true,
     },
+    documentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Document',
+        default: null,
+    },
+    submissionVersion: {
+        type: Number,
+        required: true,
+        default: 0,
+        min: 0,
+    },
     type: {
         type: String, 
         required: true,
@@ -41,5 +52,26 @@ const deficiencySchema = new mongoose.Schema({
         type: Date,
     }
 }); 
+deficiencySchema.index({
+    applicationId: 1,
+    submissionVersion: 1,
+    status: 1,
+});
 deficiencySchema.index({ applicationId: 1, status: 1 });
+deficiencySchema.index(
+    {
+        applicationId: 1,
+        submissionVersion: 1,
+        documentId: 1,
+        source: 1,
+    },
+    {
+        unique: true,
+        partialFilterExpression: {
+            documentId: { $type: 'objectId' },
+            source: 'ai',
+            status: 'open',
+        },
+    }
+);
 export const Deficiency = mongoose.model('Deficiency', deficiencySchema);
